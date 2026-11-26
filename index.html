@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b6b3a">
+<meta name="robots" content="noindex,nofollow">
+<title>Crosstown Drive Tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column, phone-first. Home = track cards; Tour = street-sign plate, now-playing card, map, clip list. */
+:root{
+  --bg:#eef1ec; --fg:#121714; --muted:#56615b; --card:#ffffff; --line:#d5dcd6;
+  --sign:#0b6b3a; --sign-fg:#ffffff; --taxi:#f2b705; --taxi-fg:#151510; --warn:#b5361f; --ok:#1d7a46;
+  --display:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c110e; --fg:#edf2ee; --muted:#9aa79f; --card:#151c18; --line:#26302a;
+  --sign:#0e7a44; --sign-fg:#ffffff; --taxi:#f5c22b; --taxi-fg:#151510; --warn:#ff7a5c; --ok:#5fd38f;
+  color-scheme:dark;}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-block:12px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.75rem;font-weight:800}
+h2{font-size:1.25rem;font-weight:800}
+h3{font-size:1.05rem;font-weight:700}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:.875rem}
+.label{font:700 .72rem/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+button,.btn{font:600 1rem/1 var(--body);border:0;border-radius:12px;padding:14px 16px;min-height:48px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--taxi);outline-offset:2px}
+.primary{background:var(--sign);color:var(--sign-fg)}
+.taxi{background:var(--taxi);color:var(--taxi-fg)}
+.ghost{background:transparent;color:var(--fg);border:1.5px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+/* street sign plate */
+.plate{background:var(--sign);color:var(--sign-fg);border-radius:10px;padding:12px 16px;border:3px solid var(--sign-fg);
+  box-shadow:0 0 0 3px var(--sign);margin:3px}
+.plate .street{font:800 clamp(1.6rem,7vw,2.3rem)/1.05 var(--display);letter-spacing:.01em}
+.plate .sub{font:600 .95rem/1.3 var(--body);opacity:.92;margin-top:4px}
+.hero{display:flex;flex-direction:column;gap:10px}
+.hero .plate .street{font-size:clamp(1.7rem,8vw,2.4rem)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.track .meta{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:600 .8rem/1 var(--body);padding:6px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-variant-numeric:tabular-nums}
+.chip.toll{border-color:var(--taxi)}
+.badge-num{font:800 2.6rem/1 var(--display);color:var(--sign)}
+@media (prefers-color-scheme:dark){.badge-num{color:var(--ok)}}
+.track header{display:flex;align-items:baseline;gap:12px}
+input[type=text]{width:100%;font:500 1rem/1.3 var(--body);padding:13px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);min-height:48px}
+details summary{cursor:pointer;font-weight:600}
+ol.steps{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+/* tour view */
+.topbar{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.pill{font:600 .8rem/1 var(--body);padding:7px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.ok{border-color:var(--ok)} .pill.bad{border-color:var(--warn);color:var(--warn)}
+.now{border:2px solid var(--taxi)}
+.now .title{font:800 1.35rem/1.2 var(--display)}
+.now .text{font-size:1.02rem;line-height:1.55;max-height:38vh;overflow:auto}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--taxi)}
+.controls{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
+.controls button{min-height:56px;font-size:1.05rem}
+.next{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+canvas{width:100%;height:190px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:block}
+.cliplist{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto}
+.clip{display:flex;gap:10px;align-items:baseline;padding:9px 6px;border-radius:8px;cursor:pointer;background:none;color:var(--fg);text-align:left;font:inherit;min-height:0;justify-content:flex-start}
+.clip:hover{background:var(--bg)}
+.clip .st{flex:0 0 20px;font-size:.9rem}
+.clip .tt{flex:1;min-width:0}
+.clip .where{color:var(--muted);font-size:.82rem}
+.clip.played .tt,.clip.skipped .tt{opacity:.55}
+.clip.playing{background:color-mix(in srgb,var(--taxi) 22%,transparent)}
+.banner{border-radius:12px;padding:12px 14px;font-weight:600}
+.banner.warn{background:color-mix(in srgb,var(--warn) 14%,var(--card));border:1px solid var(--warn)}
+.banner.info{background:color-mix(in srgb,var(--sign) 12%,var(--card));border:1px solid var(--sign)}
+.sim{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sim button{min-height:40px;padding:8px 12px;font-size:.9rem}
+#log{font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:30vh;overflow:auto}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="home">
+  <section class="hero">
+    <div class="plate"><div class="street">Crosstown Drive Tour</div><div class="sub">One Vanderbilt → Astoria · narrated street by street</div></div>
+    <p class="muted">Pick a track. Each clip plays automatically as your car reaches the block it describes, using this phone's GPS.</p>
+  </section>
+
+  <section class="card" id="setup">
+    <h2>Before you pull out</h2>
+    <ol class="steps small">
+      <li>Plug the iPhone into CarPlay. Turn the volume up.</li>
+      <li>Settings → Display &amp; Brightness → Auto-Lock → <b>Never</b> for the drive. Safari has to stay open on this page.</li>
+      <li>Tap <b>Navigate</b> on your track. Google Maps opens with the route; start it, then come back to Safari.</li>
+      <li>Tap <b>Start tour</b> and allow location. Leave this page on screen.</li>
+    </ol>
+    <label class="label" for="dest">Final destination (saved on this phone only)</label>
+    <input type="text" id="dest" autocomplete="street-address" placeholder="Type your home address">
+    <p class="small muted" id="destnote">Google Maps routes through the tour's waypoints, then here.</p>
+  </section>
+
+  <div id="tracks" class="wrap" style="padding:0"></div>
+
+  <details class="card small">
+    <summary>How it works, and what to do if something goes wrong</summary>
+    <p>Each clip is pinned to a spot on the route. The page follows your GPS position along the route and plays each clip as you reach its block. If you're stuck in traffic, clips wait for you. If you go faster than the narration, clips you've already driven past are skipped so the voice always matches the street you're on.</p>
+    <p>Steering-wheel next/previous skip or replay a clip. Google Maps' voice briefly ducks the narration. If you leave the route, narration pauses until you rejoin it. You can always tap any clip in the list to play it by hand.</p>
+    <p>Lost GPS or no sound? Check the ring/silent switch, the volume, and that the page is still open. Then tap Resume.</p>
+  </details>
+  <p class="small muted" id="ver"></p>
+</div>
+
+<div class="wrap" id="tour" hidden>
+  <div class="topbar">
+    <button class="ghost" id="exit" style="min-height:40px;padding:8px 12px">← Tracks</button>
+    <span class="pill" id="gps">GPS: starting…</span>
+  </div>
+  <div id="banner"></div>
+  <div class="plate"><div class="street" id="street">—</div><div class="sub" id="turn">&nbsp;</div></div>
+  <section class="card now" id="nowcard">
+    <div class="label" id="nowlabel">Now playing</div>
+    <div class="title" id="nowtitle">Waiting for the first stop…</div>
+    <div class="bar"><i id="clipbar"></i></div>
+    <div class="text" id="nowtext"></div>
+    <div class="controls">
+      <button class="ghost" id="replay" aria-label="Replay clip">↺ Replay</button>
+      <button class="taxi" id="pause">❚❚ Pause</button>
+      <button class="ghost" id="skip" aria-label="Skip clip">Skip ⏭</button>
+    </div>
+  </section>
+  <section class="card">
+    <div class="next"><span class="label">Up next</span><span class="small muted" id="nextdist"></span></div>
+    <div id="nexttitle" class="small">—</div>
+    <div class="bar"><i id="routebar"></i></div>
+    <div class="small muted" id="routetext"></div>
+  </section>
+  <canvas id="map" width="600" height="380" aria-label="Route map with your position"></canvas>
+  <section class="card" id="simcard" hidden>
+    <div class="label">Preview mode, simulated drive</div>
+    <div class="sim"><button class="ghost" data-sim="1">1×</button><button class="ghost" data-sim="4">4×</button><button class="ghost" data-sim="15">15×</button><button class="ghost" data-sim="0">Pause</button><span class="small muted" id="simstat"></span></div>
+  </section>
+  <details class="card">
+    <summary>All stops on this track</summary>
+    <div class="cliplist" id="clips"></div>
+  </details>
+  <details class="card" id="logcard" hidden><summary>Debug log</summary><div id="log"></div></details>
+  <audio id="player" preload="auto" playsinline></audio>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const QS = new URLSearchParams(location.search);
+const DEBUG = QS.has("debug");
+const S = { tour:null, tr:null, items:[], progress:null, queue:[], current:null, last:null, paused:false, active:false,
+  sim:null, watch:null, blobs:{}, back:0, off:0, lastFix:null, wake:null, userPause:false, done:false };
+const player = $("#player");
+
+/* ---------- storage (best effort) ---------- */
+const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+(function readHash(){
+  const h = location.hash || "";
+  if (h.startsWith("#to=")) {
+    store.set("dest", decodeURIComponent(h.slice(4)).replace(/\+/g," "));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+})();
+
+function log(msg){ if(!DEBUG) return; const el=$("#log"); el.textContent = `${new Date().toLocaleTimeString()} ${msg}\n` + el.textContent; }
+
+/* ---------- geometry ---------- */
+const LAT0 = 40.76, KX = 111320*Math.cos(LAT0*Math.PI/180), KY = 110540;
+const toXY = (la,lo) => [lo*KX, la*KY];
+function prepTrack(tr){
+  tr.xy = tr.route.map(p => toXY(p[0],p[1]));
+  tr.n = tr.xy.length;
+  tr.items.sort((a,b)=>a.trigger-b.trigger);
+}
+function project(tr, la, lo, tol){
+  const [px,py] = toXY(la,lo); const out=[];
+  for(let i=0;i<tr.n-1;i++){
+    const [ax,ay]=tr.xy[i], [bx,by]=tr.xy[i+1];
+    const vx=bx-ax, vy=by-ay, L2=vx*vx+vy*vy||1e-9;
+    let t=((px-ax)*vx+(py-ay)*vy)/L2; t=t<0?0:t>1?1:t;
+    const qx=ax+t*vx, qy=ay+t*vy, off=Math.hypot(px-qx,py-qy);
+    if(off<=tol) out.push({d: tr.cum[i]+t*(tr.cum[i+1]-tr.cum[i]), off});
+  }
+  return out;
+}
+function pointAt(tr, d){
+  for(let i=0;i<tr.n-1;i++){ if(tr.cum[i+1]>=d){ const f=(d-tr.cum[i])/Math.max(1e-9,tr.cum[i+1]-tr.cum[i]);
+    const a=tr.route[i], b=tr.route[i+1]; return [a[0]+f*(b[0]-a[0]), a[1]+f*(b[1]-a[1])]; } }
+  return tr.route[tr.n-1];
+}
+const streetAt = (tr,d) => (tr.streets.find(s=>d>=s.from && d<s.to) || tr.streets[tr.streets.length-1]).name;
+const fmtDist = m => m<160 ? `${Math.round(m/10)*10} m` : m<1609 ? `${(m/1609.34).toFixed(1)} mi`.replace(/^0/,"") : `${(m/1609.34).toFixed(1)} mi`;
+
+/* ---------- home ---------- */
+function gmapsURL(tr){
+  const dest = ($("#dest").value || "").trim();
+  const p = new URLSearchParams({ api:"1", travelmode:"driving" });
+  p.set("destination", dest || "Socrates Sculpture Park, Long Island City, NY");
+  p.set("waypoints", tr.gmaps.map(x=>x.join(",")).join("|"));
+  return "https://www.google.com/maps/dir/?" + p.toString();
+}
+function renderHome(){
+  const box = $("#tracks"); box.innerHTML = "";
+  for (const id of ["30","45","60"]) {
+    const tr = S.tour.tracks[id]; if(!tr) continue;
+    const mins = Math.round(tr.items.reduce((s,i)=>s+i.dur,0)/60);
+    const el = document.createElement("section"); el.className="card track";
+    el.innerHTML = `<header><span class="badge-num"></span><div><h2></h2><div class="small muted mins"></div></div></header>
+      <p class="blurb"></p>
+      <div class="meta"><span class="chip miles"></span><span class="chip clips"></span>${tr.toll?'<span class="chip toll">RFK toll</span>':'<span class="chip">Toll-free</span>'}</div>
+      <div class="row"><a class="btn ghost nav" target="_blank" rel="noopener">Navigate in Google Maps</a><button class="primary go">Start tour</button></div>
+      <button class="ghost prev" style="min-height:40px">Preview at home (simulated drive)</button>`;
+    el.querySelector(".badge-num").textContent = id;
+    el.querySelector("h2").textContent = tr.name;
+    el.querySelector(".mins").textContent = `${tr.minutes} drive`;
+    el.querySelector(".blurb").textContent = tr.blurb;
+    el.querySelector(".miles").textContent = `${tr.miles} mi`;
+    el.querySelector(".clips").textContent = `${tr.items.length} stops · ${mins} min of narration`;
+    const nav = el.querySelector(".nav");
+    const upd = () => nav.href = gmapsURL(tr); upd();
+    nav.addEventListener("click", upd); $("#dest").addEventListener("input", upd);
+    el.querySelector(".go").addEventListener("click", () => startTour(id, false));
+    el.querySelector(".prev").addEventListener("click", () => startTour(id, true));
+    box.appendChild(el);
+  }
+  $("#ver").textContent = `Tour data ${S.tour.version}`;
+}
+$("#dest").value = store.get("dest") || "";
+$("#dest").addEventListener("change", e => store.set("dest", e.target.value.trim()));
+
+/* ---------- audio ---------- */
+const SILENT = (()=>{ // 0.25 s silent WAV, used to unlock the audio element inside the tap
+  const sr=8000,n=2000,b=new ArrayBuffer(44+n),v=new DataView(b); const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,"RIFF");v.setUint32(4,36+n,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,"data");v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128); return URL.createObjectURL(new Blob([b],{type:"audio/wav"})); })();
+let ours = false; // true while we intentionally pause
+function srcFor(it){ return S.blobs[it.audio] || it.audio; }
+async function preload(tr){
+  const list = tr.items.filter(i=>i.audio && !S.blobs[i.audio]); let done=0;
+  const step = () => { $("#routetext").textContent = done<list.length ? `Downloading narration ${done}/${list.length}…` : routeText(); };
+  step();
+  const worker = async () => { while(list.length){ const it=list.shift();
+      try{ const r=await fetch(it.audio); if(r.ok){ S.blobs[it.audio]=URL.createObjectURL(await r.blob()); } }catch(e){ log("preload fail "+it.audio); }
+      done++; step(); } };
+  const total = list.length; await Promise.all([worker(),worker(),worker(),worker()]);
+  log(`preloaded ${Object.keys(S.blobs).length}/${total}`);
+}
+function setMedia(it){
+  if(!("mediaSession" in navigator)) return;
+  try{
+    navigator.mediaSession.metadata = new MediaMetadata({ title: it.title, artist: "Crosstown Drive Tour", album: S.tr.name });
+  }catch(e){}
+}
+if("mediaSession" in navigator){
+  const h = (a,f)=>{ try{navigator.mediaSession.setActionHandler(a,f)}catch(e){} };
+  h("nexttrack", ()=>skip()); h("previoustrack", ()=>replay());
+  h("pause", ()=>togglePause(true)); h("play", ()=>togglePause(false));
+}
+function speakFallback(it){
+  try{ const u=new SpeechSynthesisUtterance(it.text); u.rate=1.0; u.onend=()=>finish(it); speechSynthesis.cancel(); speechSynthesis.speak(u); log("tts fallback "+it.id); }
+  catch(e){ finish(it); }
+}
+function play(it){
+  S.current = it; it.state = "playing"; S.userPause = false;
+  player.src = srcFor(it); player.currentTime = 0;
+  const p = player.play(); if(p && p.catch) p.catch(err => { log("play() rejected: "+err.name); if(err.name==="NotAllowedError"){ it.state=null; S.current=null; S.queue.unshift(it); showBanner("Tap Resume to let the narration play.","warn"); S.paused=true; renderNow(); } else speakFallback(it); });
+  setMedia(it); renderNow(); renderClips(); log(`PLAY ${it.id} @${Math.round(S.progress??-1)}m`);
+}
+function finish(it){
+  if(S.current!==it) return;
+  it.state = "played"; S.last = it; S.current = null; renderNow(); renderClips(); pump();
+}
+player.addEventListener("ended", ()=>{ if(S.current) finish(S.current); });
+player.addEventListener("error", ()=>{ if(S.current && player.src!==SILENT) speakFallback(S.current); });
+player.addEventListener("pause", ()=>{ if(!ours && S.current && !player.ended && !(player.duration && player.currentTime >= player.duration-0.35)){ S.paused=true; renderNow(); showBanner("Narration was interrupted. Tap Resume to continue.","warn"); } });
+player.addEventListener("timeupdate", ()=>{ if(player.duration) $("#clipbar").style.width = (100*player.currentTime/player.duration)+"%"; });
+
+/* ---------- queue ---------- */
+function evaluate(){
+  const d = S.progress; if(d==null) return;
+  for(const it of S.items){
+    if(it.state) continue;
+    if(it.trigger > d) break;
+    if(it.trigger >= 0 && d > it.expire){ it.state="skipped"; log(`SKIP(stale) ${it.id}`); continue; }
+    it.state="queued"; S.queue.push(it); log(`QUEUE ${it.id} @${Math.round(d)}m`);
+  }
+  pump(); renderClips();
+}
+function pump(){
+  if(S.current || S.paused) return;
+  while(S.queue.length){
+    const it = S.queue.shift();
+    if(it.trigger>=0 && S.progress!=null && S.progress > it.expire){ it.state="skipped"; log(`SKIP(late) ${it.id}`); continue; }
+    if(it.priority==="bonus" && S.queue.some(q=>q.priority!=="bonus")){ it.state="skipped"; log(`SKIP(bonus) ${it.id}`); continue; }
+    play(it); return;
+  }
+  renderNow();
+}
+function skip(){ if(!S.current) return; ours=true; player.pause(); ours=false; speechSynthesis.cancel(); const it=S.current; it.state="played"; S.last=it; S.current=null; log("USER SKIP "+it.id); pump(); renderClips(); }
+function replay(){
+  if(S.current){ player.currentTime=0; if(S.paused) togglePause(false); return; }
+  if(S.last){ const it=S.last; it.state=null; S.paused=false; play(it); }
+}
+function togglePause(force){
+  const pause = typeof force==="boolean" ? force : !S.paused;
+  S.paused = pause; clearBanner();
+  if(pause){ ours=true; player.pause(); ours=false; }
+  else if(S.current){ const p=player.play(); if(p&&p.catch) p.catch(()=>speakFallback(S.current)); }
+  else pump();
+  renderNow();
+}
+function playManual(it){
+  if(S.current){ ours=true; player.pause(); ours=false; S.current.state="played"; S.current=null; }
+  S.queue = S.queue.filter(q=>q!==it); it.state=null; S.paused=false; clearBanner(); play(it);
+}
+
+/* ---------- positioning ---------- */
+function onFix(la, lo, acc, speed){
+  S.lastFix = Date.now();
+  const tr = S.tr; acc = acc || 25;
+  const pill = $("#gps");
+  if(acc > 120){ pill.textContent=`GPS weak (±${Math.round(acc)} m)`; pill.className="pill bad"; return; }
+  const tol = Math.max(35, Math.min(90, acc*1.6));
+  const cands = project(tr, la, lo, tol);
+  if(!cands.length){
+    S.off++; pill.textContent=`Off route (±${Math.round(acc)} m)`; pill.className="pill bad";
+    if(S.off>=3) showBanner("You're off the tour route. Narration resumes when you rejoin it, or tap a stop below.","info");
+    drawMap(la,lo); return;
+  }
+  S.off=0; clearBanner("info");
+  let best=null;
+  for(const c of cands){
+    let cost=c.off;
+    if(S.progress!=null){ if(c.d < S.progress-80) cost+=1000; else cost += Math.max(0, c.d-S.progress-1500)*0.05; }
+    if(!best||cost<best.cost) best={...c,cost};
+  }
+  if(S.progress==null) S.progress=best.d;
+  else if(best.cost>=1000){ if(++S.back>=4){ S.progress=best.d; S.back=0; log("accepted backward jump to "+Math.round(best.d)); } }
+  else { S.back=0; S.progress=Math.max(S.progress, best.d); }
+  pill.textContent = `GPS ±${Math.round(acc)} m${speed!=null&&speed>=0?` · ${Math.round(speed*2.237)} mph`:""}`; pill.className="pill ok";
+  renderPos(); drawMap(la,lo); evaluate();
+  if(!S.done && S.progress >= S.tr.cutoff-5 && !S.current && !S.queue.length){ S.done=true; showBanner("That's the tour. Google Maps takes you the last few blocks home.","info"); }
+}
+function startGPS(){
+  if(!("geolocation" in navigator)){ showBanner("This browser has no GPS access. Use the stop list to play clips by hand.","warn"); return; }
+  S.watch = navigator.geolocation.watchPosition(
+    p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.speed),
+    e => { $("#gps").textContent = e.code===1 ? "Location blocked" : "GPS searching…"; $("#gps").className="pill bad";
+           if(e.code===1) showBanner("Location is blocked. iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using. Then reload.","warn"); },
+    { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
+}
+/* simulated drive along the route (preview mode) */
+function startSim(){
+  $("#simcard").hidden=false;
+  const tr=S.tr; S.sim={d:0, mult:4, t:performance.now()};
+  const speedAt = d => { const nm=streetAt(tr,d); return /Bridge|Parkway|ramp/i.test(nm)?11:/^(East|West) \d|Delancey/.test(nm)?3.2:/Avenue$|Broadway|Bowery/.test(nm)?5:5.6; };
+  const tick = () => { if(!S.sim) return; const now=performance.now(), dt=(now-S.sim.t)/1000; S.sim.t=now;
+    if(S.sim.mult>0){ S.sim.d=Math.min(tr.cutoff, S.sim.d + speedAt(S.sim.d)*dt*S.sim.mult); const [la,lo]=pointAt(tr,S.sim.d); onFix(la,lo,12,speedAt(S.sim.d)); }
+    $("#simstat").textContent = `${fmtDist(S.sim.d)} driven`; S.sim.timer=setTimeout(tick, 1000); };
+  tick();
+  document.querySelectorAll("[data-sim]").forEach(b=>b.onclick=()=>{ S.sim.mult=+b.dataset.sim; });
+}
+
+/* ---------- rendering ---------- */
+function routeText(){ const tr=S.tr; if(S.progress==null) return "Waiting for GPS…"; return `${fmtDist(Math.max(0,S.progress))} of ${fmtDist(tr.cutoff)} on this track`; }
+function renderPos(){
+  const tr=S.tr, d=Math.max(0,S.progress??0);
+  $("#street").textContent = streetAt(tr,d).replace(/^ramp$/,"On the ramp");
+  const t = tr.turns.find(x=>x.at > d+20);
+  $("#turn").textContent = t && t.at-d < 1200 ? `In ${fmtDist(t.at-d)}: ${t.text}` : " ";
+  $("#routebar").style.width = (100*Math.min(1,d/tr.cutoff))+"%";
+  if(!$("#routetext").textContent.startsWith("Downloading")) $("#routetext").textContent = routeText();
+  const nx = S.items.find(i=>!i.state && i.trigger>=0);
+  $("#nexttitle").textContent = nx ? nx.title : "No more stops";
+  $("#nextdist").textContent = nx && S.progress!=null ? (nx.trigger>d ? `in ${fmtDist(nx.trigger-d)}` : "queued") : "";
+}
+function renderNow(){
+  const it=S.current;
+  $("#nowlabel").textContent = it ? (S.paused?"Paused":"Now playing") : (S.paused?"Paused":"Listening for the next stop");
+  $("#nowtitle").textContent = it ? it.title : (S.last ? "Between stops" : "Waiting for the first stop…");
+  $("#nowtext").textContent = it ? it.text : (S.last ? S.last.text : "");
+  $("#pause").textContent = S.paused ? "▶ Resume" : "❚❚ Pause";
+  if(!it) $("#clipbar").style.width="0";
+}
+function renderClips(){
+  const box=$("#clips"); if(!box.childElementCount){
+    for(const it of S.items){ const b=document.createElement("button"); b.className="clip"; b.dataset.id=it.id;
+      b.innerHTML=`<span class="st"></span><span class="tt"><span class="t"></span><br><span class="where"></span></span>`;
+      b.querySelector(".t").textContent=it.title;
+      b.querySelector(".where").textContent = it.trigger<0 ? "At the start" : `${streetAt(S.tr,it.anchor)} · ${fmtDist(Math.max(0,it.trigger))}`;
+      b.onclick=()=>playManual(it); box.appendChild(b); } }
+  for(const b of box.children){ const it=S.items.find(i=>i.id===b.dataset.id); b.className="clip "+(it.state||"");
+    b.querySelector(".st").textContent = {played:"✓",skipped:"–",playing:"▶",queued:"…"}[it.state]||"○"; }
+}
+function showBanner(msg,kind){ const b=$("#banner"); b.innerHTML=""; const d=document.createElement("div"); d.className="banner "+kind; d.dataset.kind=kind; d.textContent=msg; b.appendChild(d); }
+function clearBanner(kind){ const b=$("#banner"); const d=b.firstElementChild; if(!d) return; if(!kind||d.dataset.kind===kind) b.innerHTML=""; }
+function drawMap(la,lo){
+  const c=$("#map"), tr=S.tr, ctx=c.getContext("2d");
+  const W=c.width=c.clientWidth*devicePixelRatio, H=c.height=c.clientHeight*devicePixelRatio;
+  const xs=tr.xy.map(p=>p[0]), ys=tr.xy.map(p=>p[1]);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+  const pad=16*devicePixelRatio, sc=Math.min((W-2*pad)/(maxx-minx||1),(H-2*pad)/(maxy-miny||1));
+  const ox=(W-(maxx-minx)*sc)/2, oy=(H-(maxy-miny)*sc)/2;
+  const P=([x,y])=>[ox+(x-minx)*sc, H-(oy+(y-miny)*sc)];
+  const css=getComputedStyle(document.documentElement);
+  ctx.clearRect(0,0,W,H); ctx.lineCap="round"; ctx.lineJoin="round";
+  ctx.strokeStyle=css.getPropertyValue("--line"); ctx.lineWidth=6*devicePixelRatio; ctx.beginPath();
+  tr.xy.forEach((p,i)=>{const [x,y]=P(p); i?ctx.lineTo(x,y):ctx.moveTo(x,y);}); ctx.stroke();
+  if(S.progress!=null){ ctx.strokeStyle=css.getPropertyValue("--sign"); ctx.beginPath(); let started=false;
+    for(let i=0;i<tr.n;i++){ if(tr.cum[i]>S.progress) break; const [x,y]=P(tr.xy[i]); started?ctx.lineTo(x,y):(ctx.moveTo(x,y),started=true); } ctx.stroke(); }
+  ctx.fillStyle=css.getPropertyValue("--muted");
+  for(const it of S.items){ if(it.trigger<0) continue; const [la2,lo2]=pointAt(tr,it.anchor); const [x,y]=P(toXY(la2,lo2)); ctx.beginPath(); ctx.arc(x,y,2.6*devicePixelRatio,0,7); ctx.fill(); }
+  if(la!=null){ const [x,y]=P(toXY(la,lo)); ctx.fillStyle=css.getPropertyValue("--taxi"); ctx.strokeStyle=css.getPropertyValue("--fg");
+    ctx.lineWidth=2*devicePixelRatio; ctx.beginPath(); ctx.arc(x,y,7*devicePixelRatio,0,7); ctx.fill(); ctx.stroke(); }
+}
+
+/* ---------- lifecycle ---------- */
+async function wakeLock(){ try{ if("wakeLock" in navigator){ S.wake = await navigator.wakeLock.request("screen"); } }catch(e){ log("wakelock: "+e.name); } }
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && S.active){ wakeLock();
+  if(S.lastFix && Date.now()-S.lastFix>15000 && !S.sim) log("GPS was paused while hidden"); } });
+function startTour(id, simulate){
+  const tr = S.tour.tracks[id]; S.tr=tr; S.active=true; S.done=false;
+  S.items = tr.items.map(i=>({...i, state:null})); S.queue=[]; S.current=null; S.last=null; S.paused=false; S.progress=null; S.back=0; S.off=0;
+  $("#clips").innerHTML=""; $("#home").hidden=true; $("#tour").hidden=false; $("#logcard").hidden=!DEBUG; window.scrollTo(0,0);
+  // unlock audio + speech inside this tap
+  ours=true; player.src=SILENT; const u=player.play(); if(u&&u.catch) u.catch(()=>{}); ours=false;
+  try{ speechSynthesis.speak(new SpeechSynthesisUtterance("")); }catch(e){}
+  wakeLock(); renderClips(); renderNow(); drawMap();
+  for(const it of S.items) if(it.trigger<0){ it.state="queued"; S.queue.push(it); }
+  setTimeout(()=>{ pump(); }, 350);
+  preload(tr).then(()=>renderPos());
+  if(simulate) startSim(); else startGPS();
+  $("#routetext").textContent = routeText();
+}
+$("#exit").onclick=()=>{ if(S.watch!=null) navigator.geolocation.clearWatch(S.watch); S.watch=null; if(S.sim){clearTimeout(S.sim.timer); S.sim=null;}
+  ours=true; player.pause(); ours=false; speechSynthesis.cancel(); S.active=false; S.current=null; $("#simcard").hidden=true; clearBanner();
+  $("#tour").hidden=true; $("#home").hidden=false; try{S.wake&&S.wake.release()}catch(e){} };
+$("#pause").onclick=()=>togglePause(); $("#skip").onclick=skip; $("#replay").onclick=replay;
+window.addEventListener("resize", ()=>{ if(S.active) drawMap(); });
+
+fetch("tour.json", {cache:"no-cache"}).then(r=>r.json()).then(t=>{ S.tour=t; for(const k in t.tracks) prepTrack(t.tracks[k]); renderHome(); })
+  .catch(e=>{ $("#tracks").textContent="Couldn't load the tour data. Check the connection and reload."; });
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
